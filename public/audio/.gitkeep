@@ -1,0 +1,2 @@
+# Place a seamless engine idle loop MP3 here as engine-idle.mp3
+# The app falls back to procedural synthesis if this file is missing.

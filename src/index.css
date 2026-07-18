@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, select, option, button, input {
+    font-family: 'Titillium Web', 'Rajdhani', 'Orbitron', sans-serif !important;
+  }
+  html, body {
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+  body {
+    background: radial-gradient(ellipse at top, #0f1016 0%, #030408 60%, #000000 100%);
+  }
+}
+
+@layer utilities {
+  .gauge-glow-safe {
+    filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.4));
+  }
+  .gauge-glow-warn {
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.5));
+  }
+  .gauge-glow-red {
+    filter: drop-shadow(0 0 16px rgba(239, 68, 68, 0.7));
+  }
+  
+  /* Glassmorphism custom panel */
+  .glass-panel {
+    background: rgba(10, 10, 15, 0.65);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(63, 63, 70, 0.35);
+  }
+
+  .glow-red {
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.4), inset 0 0 10px rgba(239, 68, 68, 0.2);
+  }
+
+  .glow-green {
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.4), inset 0 0 10px rgba(34, 197, 94, 0.2);
+  }
+}
+
+input[type='range']::-webkit-slider-thumb {
+  @apply h-4 w-4 cursor-pointer appearance-none rounded-full bg-white shadow-lg border-2 border-zinc-950 transition hover:scale-110;
+}
+
+input[type='range']::-moz-range-thumb {
+  @apply h-4 w-4 cursor-pointer rounded-full border-2 border-zinc-950 bg-white shadow-lg transition hover:scale-110;
+}
+
+/* Custom scrollbars for minimalism */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(24, 24, 27, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(63, 63, 70, 0.8);
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(113, 113, 122, 0.8);
+}
