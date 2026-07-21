@@ -3,6 +3,7 @@ import RpmGaugeMinimal from './RpmGaugeMinimal';
 import TuningControls from './TuningControls';
 import EngineStartButton from './EngineStartButton';
 import SimulatorEntryAnimation from './SimulatorEntryAnimation';
+import LiveGearShifter from './LiveGearShifter';
 
 export default function SimulatorViewport({
   car,
@@ -396,6 +397,18 @@ export default function SimulatorViewport({
             animation: engineStatus === 'running' && !isHighRpm ? 'floatGlow 3.5s ease-in-out infinite' : undefined,
           }}
         />
+
+        {/* Floating Live Manual Gear Shifter HUD in Empty Stage Space */}
+        <div className="absolute left-3 bottom-3 z-20 pointer-events-auto hidden md:block w-48 shadow-2xl transition-all duration-300 opacity-90 hover:opacity-100">
+          <LiveGearShifter
+            shifter={shifter}
+            gear={gear}
+            transmissionMode={transmissionMode}
+            engineStatus={engineStatus}
+            onShifterChange={onShifterChange}
+            isF1={car?.id?.includes('f1')}
+          />
+        </div>
       </div>
 
       {/* ── FOREGROUND LAYER 10: UNIFIED COCKPIT INSTRUMENT OVERLAY ── */}
@@ -684,6 +697,18 @@ export default function SimulatorViewport({
                 >
                   <span>🔥 REV MODE (MAX SOUND)</span>
                 </button>
+              </div>
+
+              {/* Live Animated Manual Gear Shifter Plate */}
+              <div className="mt-2">
+                <LiveGearShifter
+                  shifter={shifter}
+                  gear={gear}
+                  transmissionMode={transmissionMode}
+                  engineStatus={engineStatus}
+                  onShifterChange={onShifterChange}
+                  isF1={car?.id?.includes('f1')}
+                />
               </div>
 
               {/* REV Mode Hold for Max Rev Button */}

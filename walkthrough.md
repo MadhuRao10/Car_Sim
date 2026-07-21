@@ -28,6 +28,20 @@ We have successfully refined the simulator according to the latest requirements.
   - Overlaid clean specs tags displaying the engine type and body type.
   - **Dynamic Engine Vibration**: Coded a CSS keyframe animation driving a translate shake on the car image. The intensity and speed of the vibration scale dynamically with the engine state (starter shake vs heavy throttle vibration), bringing the static image to life.
 
+### 6. F1 Car Automatic Gear Shifting Optimization
+- **Dynamic Throttle-Based Upshift Points**: Replaced instantaneous redline-bouncing upshifts with progressive, throttle-dependent upshift thresholds (`0.72 + 0.23 * effectiveThrottle`), allowing each gear to pull smoothly and accelerate naturally under gas.
+- **Unified Shift Speed Setting Support**: Removed hardcoded `0.05s` / `0.45s` shift timer overrides for F1 cars. F1 auto and manual modes now respect the selected **Shift Timing** profile (`instant`: 0.10s, `fast`: 0.22s, `normal`: 0.45s, `slow`: 0.75s).
+- **Audio Pitch Lock Synchronization**: Ensured `shiftDurationUp` and `shiftDurationDown` are explicitly passed to `triggerShiftSound`, keeping the Web Audio API engine pitch transition perfectly synchronized with the physics gear changes.
+
+### 7. Minimalist Dark Titanium Telemetry Shifter & Enlarged Gear Typography
+- **Enlarged Readability**: Updated [LiveGearShifter.jsx](file:///c:/Users/Administrator/Documents/Car_Sim/src/components/LiveGearShifter.jsx) with significantly larger, bold gear markers (`text-[8.5px] font-black`), active gear color highlighting, an active gear header status badge, and an overlaid gear number emblem inside the floating dot indicator.
+- **Smooth Channel Movement**: Maintained realistic 3-stage gate channel path movement (disengaging to Neutral, sliding across the rail, and slotting into gear).
+
+### 8. Strict Per-Gear Speed Caps & Balanced 6th Gear Acceleration
+- **Balanced 6th Gear Physics Calibration**: Calibrated 6th gear RPM acceleration in [CarDashboard.jsx](file:///c:/Users/Administrator/Documents/Car_Sim/src/components/CarDashboard.jsx) using a 75/25 speed-to-throttle blend ratio and ~2,200–3,400 RPM/sec rise rate. 6th gear now pulls smoothly, realistically, and progressively to top speed without crawling or hyper-snapping.
+- **Gear-Dependent Speed Caps**: `nextSpeed` is strictly capped by the current gear's specific speed limit (`maxGearSpeed`). Lower gears reach redline at their designated speed caps; only top gear reaches full vehicle top speed.
+- **Acoustically Synced Engine Revs**: Connected `gear`, `shifter`, and `speed` parameters directly to [AudioEngine.js](file:///c:/Users/Administrator/Documents/Car_Sim/src/engine/AudioEngine.js) `setRpm` acoustics. Engine rev pitch, intake load frequency, and exhaust backpressure gain scale dynamically with both RPM and active gear ratio.
+
 ---
 
 ## Verification Plan

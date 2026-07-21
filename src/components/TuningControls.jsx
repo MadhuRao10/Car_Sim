@@ -63,24 +63,25 @@ const SLIDERS = [
 
 export default function TuningControls({ values, onChange }) {
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 backdrop-blur-sm">
-      <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-zinc-400 mb-4">
-        Tuning &amp; Exhaust EQ
+    <section className="glass-panel rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-5 backdrop-blur-md shadow-xl transition-all duration-300">
+      <h2 className="font-display text-xs font-bold uppercase tracking-[0.2em] text-sky-400 mb-4 animate-pulse flex items-center gap-2">
+        <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+        <span>Tuning &amp; Exhaust EQ</span>
       </h2>
 
-      <div className="grid grid-cols-2 gap-x-6 gap-y-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
         {SLIDERS.map(({ id, label, description, min, max, step, unit, accent }) => {
           const val = values[id] ?? 0;
           return (
-            <div key={id} className="flex flex-col gap-1.5">
+            <div key={id} className="group flex flex-col gap-1.5 p-2 rounded-xl transition-all duration-200 hover:bg-zinc-900/40 hover:border-zinc-800 border border-transparent">
               <div className="flex items-end justify-between gap-2">
                 <div>
-                  <label htmlFor={id} className="text-xs font-bold text-zinc-200">
+                  <label htmlFor={id} className="text-xs font-bold text-zinc-200 group-hover:text-sky-300 transition-colors">
                     {label}
                   </label>
                   <p className="text-[10px] text-zinc-500 mt-0.5">{description}</p>
                 </div>
-                <span className="font-display text-xs tabular-nums text-zinc-300 shrink-0">
+                <span className="font-display text-xs font-bold tabular-nums text-sky-400 bg-sky-950/60 border border-sky-800/50 px-2 py-0.5 rounded-md shrink-0 transition-transform group-hover:scale-105">
                   {val}{unit}
                 </span>
               </div>
@@ -92,7 +93,7 @@ export default function TuningControls({ values, onChange }) {
                 step={step}
                 value={val}
                 onChange={(e) => onChange(id, parseFloat(e.target.value))}
-                className={`h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-800 ${accent}`}
+                className={`h-2 w-full cursor-pointer appearance-none rounded-full bg-zinc-800/80 transition-all ${accent}`}
               />
             </div>
           );

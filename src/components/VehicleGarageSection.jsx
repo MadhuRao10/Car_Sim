@@ -102,10 +102,10 @@ export default function VehicleGarageSection({
             <h3 className="font-display text-xs font-bold uppercase tracking-wider text-zinc-400">
               {selectedBrand} Models ({modelsForBrand.length})
             </h3>
-            <span className="text-xs text-zinc-500 font-display font-semibold">SELECT CAR</span>
+            <span className="text-xs text-sky-400 font-display font-semibold animate-pulse">SELECT CAR</span>
           </div>
 
-          <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1 no-scrollbar">
+          <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
             {modelsForBrand.map((car) => {
               const carProfile = getEngineProfile(car.id);
               const isSelected = car.id === selectedCarId;
@@ -116,25 +116,25 @@ export default function VehicleGarageSection({
                     onSelectCar(car.id);
                     onLaunchSimulator();
                   }}
-                  className={`group relative cursor-pointer overflow-hidden rounded-xl border p-4 transition-all duration-200 ${
+                  className={`group relative cursor-pointer overflow-hidden rounded-xl border p-4 transition-all duration-300 transform ${
                     isSelected
-                      ? 'border-sky-500 bg-gradient-to-r from-sky-950/50 via-zinc-900 to-zinc-900 shadow-xl shadow-sky-500/10'
-                      : 'border-zinc-800/80 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/80'
+                      ? 'border-sky-500 bg-gradient-to-r from-sky-950/60 via-zinc-900 to-zinc-900 shadow-xl shadow-sky-500/20 scale-[1.01]'
+                      : 'border-zinc-800/80 bg-zinc-900/40 hover:border-sky-500/40 hover:bg-zinc-900/80 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-sky-500/10'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-display text-sm font-bold text-white group-hover:text-sky-400 transition">
+                        <span className="font-display text-sm font-bold text-white group-hover:text-sky-400 transition-colors">
                           {car.model}
                         </span>
                         {carProfile.isF1 && (
-                          <span className="rounded bg-red-500/20 px-2 py-0.5 text-[9px] font-black text-red-400 uppercase tracking-widest font-display">
-                            F1 V10
+                          <span className="rounded bg-red-500/20 px-2 py-0.5 text-[9px] font-black text-red-400 uppercase tracking-widest font-display animate-pulse">
+                            {carProfile.label.includes('V10') ? 'F1 V10' : carProfile.label.includes('Turbo') ? 'F1 TURBO' : 'F1 SPEC'}
                           </span>
                         )}
                         {carProfile.isElectric && (
-                          <span className="rounded bg-cyan-500/20 px-2 py-0.5 text-[9px] font-black text-cyan-400 uppercase tracking-widest font-display">
+                          <span className="rounded bg-cyan-500/20 px-2 py-0.5 text-[9px] font-black text-cyan-400 uppercase tracking-widest font-display animate-pulse">
                             EV
                           </span>
                         )}
@@ -155,10 +155,10 @@ export default function VehicleGarageSection({
                           onSelectCar(car.id);
                           onLaunchSimulator();
                         }}
-                        className="rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white px-2.5 py-1 text-[10px] font-black uppercase tracking-wider font-display shadow-md shadow-sky-500/30 transition active:scale-95 flex items-center gap-1"
+                        className="btn-shimmer rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white px-3 py-1.5 text-[10px] font-black uppercase tracking-wider font-display shadow-md shadow-sky-500/30 transition-all duration-200 active:scale-95 flex items-center gap-1.5"
                       >
                         <span>SIMULATE</span>
-                        <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="h-3 w-3 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
                         </svg>
                       </button>
@@ -176,7 +176,7 @@ export default function VehicleGarageSection({
             {/* Header & Custom Image Buttons */}
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
               <div>
-                <span className="font-display text-xs font-bold uppercase tracking-widest text-sky-400">
+                <span className="font-display text-xs font-bold uppercase tracking-widest text-sky-400 animate-pulse">
                   {selectedCar.brand}
                 </span>
                 <h3 className="font-display text-2xl font-black text-white">
@@ -195,7 +195,7 @@ export default function VehicleGarageSection({
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 font-display text-xs font-bold text-zinc-300 transition hover:border-sky-500 hover:text-white active:scale-95"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 font-display text-xs font-bold text-zinc-300 transition-all duration-200 hover:border-sky-500 hover:text-white hover:shadow-lg hover:shadow-sky-500/20 active:scale-95"
                 >
                   <svg className="h-4 w-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -207,7 +207,7 @@ export default function VehicleGarageSection({
                   <button
                     type="button"
                     onClick={onResetImage}
-                    className="rounded-xl border border-rose-900/50 bg-rose-950/40 px-3 py-2 font-display text-xs font-bold text-rose-400 hover:bg-rose-900/60 transition"
+                    className="rounded-xl border border-rose-900/50 bg-rose-950/40 px-3 py-2 font-display text-xs font-bold text-rose-400 hover:bg-rose-900/60 transition-colors"
                   >
                     Reset
                   </button>
@@ -216,18 +216,18 @@ export default function VehicleGarageSection({
             </div>
 
             {/* Showcase Image Viewport Frame */}
-            <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black p-6 flex items-center justify-center min-h-[260px] group">
+            <div className="relative overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black p-6 flex items-center justify-center min-h-[260px] group shadow-[0_0_40px_rgba(56,189,248,0.1)]">
               <img
                 src={activeImage}
                 alt={selectedCar.model}
-                className="relative z-0 max-h-64 max-w-full object-contain filter drop-shadow-[0_20px_30px_rgba(0,0,0,0.9)] transition duration-500 group-hover:scale-105"
+                className="relative z-0 max-h-64 max-w-full object-contain filter drop-shadow-[0_20px_30px_rgba(0,0,0,0.9)] transition-all duration-500 group-hover:scale-105 group-hover:-translate-y-1"
               />
 
               <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2">
-                <span className="rounded-lg bg-zinc-950/80 backdrop-blur-md px-3 py-1 font-display text-xs font-bold text-white border border-zinc-800">
+                <span className="rounded-lg bg-zinc-950/80 backdrop-blur-md px-3 py-1 font-display text-xs font-bold text-white border border-zinc-800 shadow-sm">
                   {selectedCar.bodyType.toUpperCase()}
                 </span>
-                <span className="rounded-lg bg-sky-950/80 backdrop-blur-md px-3 py-1 font-display text-xs font-bold text-sky-300 border border-sky-800/50">
+                <span className="rounded-lg bg-sky-950/80 backdrop-blur-md px-3 py-1 font-display text-xs font-bold text-sky-300 border border-sky-800/50 shadow-sm animate-pulse">
                   AUDIO SYNTH: {profile.isElectric ? 'ELECTRIC FM' : profile.isF1 ? 'F1 V10 SCREAM' : 'COMBUSTION V8'}
                 </span>
               </div>
@@ -235,24 +235,24 @@ export default function VehicleGarageSection({
 
             {/* Performance Specs Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 transition-all duration-300 hover:border-sky-500/40 hover:-translate-y-1 hover:shadow-lg hover:shadow-sky-500/10">
                 <span className="text-[10px] font-bold uppercase text-zinc-500 font-display">MAX RPM</span>
                 <p className="mt-1 font-display text-lg font-black text-white">{selectedCar.maxRpm.toLocaleString()}</p>
               </div>
 
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 transition-all duration-300 hover:border-rose-500/40 hover:-translate-y-1 hover:shadow-lg hover:shadow-rose-500/10">
                 <span className="text-[10px] font-bold uppercase text-zinc-500 font-display">REDLINE</span>
                 <p className="mt-1 font-display text-lg font-black text-rose-400">{selectedCar.redlineRpm.toLocaleString()}</p>
               </div>
 
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 transition-all duration-300 hover:border-sky-500/40 hover:-translate-y-1 hover:shadow-lg hover:shadow-sky-500/10">
                 <span className="text-[10px] font-bold uppercase text-zinc-500 font-display">ENGINE TYPE</span>
                 <p className="mt-1 font-display text-xs font-bold text-sky-400">
                   {profile.isElectric ? 'Electric Motor' : profile.isF1 ? '3.0L V10' : 'Combustion V8/F6'}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3">
+              <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 transition-all duration-300 hover:border-emerald-500/40 hover:-translate-y-1 hover:shadow-lg hover:shadow-emerald-500/10">
                 <span className="text-[10px] font-bold uppercase text-zinc-500 font-display">IDLE REVS</span>
                 <p className="mt-1 font-display text-lg font-black text-emerald-400">
                   {profile.isElectric ? '0' : profile.isF1 ? '500' : '400'} <span className="text-xs font-normal text-zinc-500">RPM</span>
@@ -269,10 +269,10 @@ export default function VehicleGarageSection({
             <button
               type="button"
               onClick={() => onLaunchSimulator(selectedCar.id)}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-6 py-3 font-display text-xs font-bold uppercase tracking-wider text-white transition hover:from-sky-400 hover:to-blue-500 active:scale-95 shadow-lg shadow-sky-500/20"
+              className="btn-shimmer inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-6 py-3 font-display text-xs font-bold uppercase tracking-wider text-white transition-all duration-300 hover:from-sky-400 hover:to-blue-500 hover:shadow-xl hover:shadow-sky-500/30 active:scale-95"
             >
               <span>Launch Simulator Cockpit</span>
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="h-4 w-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
               </svg>
             </button>

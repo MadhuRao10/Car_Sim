@@ -102,6 +102,7 @@ export default function CarDashboard() {
   const shiftDirectionRef = useRef('up');
   const limiterTimeRef = useRef(0);
   const startupTimeRef = useRef(0);
+  const shutdownTimerRef = useRef(0);
   const launchPopTimerRef = useRef(0);
   const maxRevThrottleRef = useRef(0);
 
@@ -267,9 +268,17 @@ export default function CarDashboard() {
         nextSpeed = 0;
 
       } else if (status === 'stopping') {
-        nextRpm = Math.max(0, nextRpm - 2600 * dt);
+        const profile = getEngineProfile(car.id);
+        const isF1 = profile?.isF1;
+        const fallRate = isF1 ? 12000 : 2600;
+        nextRpm = Math.max(0, nextRpm - fallRate * dt);
         nextSpeed = Math.max(0, nextSpeed - 120 * dt);
-        if (nextRpm <= 0) {
+
+        if (shutdownTimerRef.current > 0) {
+          shutdownTimerRef.current -= dt;
+        }
+
+        if (nextRpm <= 0 && shutdownTimerRef.current <= 0) {
           nextRpm = 0;
           nextSpeed = 0;
           cancelAnimationFrame(rafRef.current);
@@ -347,58 +356,69 @@ export default function CarDashboard() {
 
             if (isLaunchRef.current) {
               nextSpeed = 0;
-              nextRpm = 9500 + Math.sin(timestamp * 0.05) * 300;
+              nextRpm = Math.min(car.redlineRpm * 0.72, 9500) + Math.sin(timestamp * 0.05) * 300;
               launchPopTimerRef.current -= dt;
             } else {
-              const baseTorque       = 95;
-              const torqueMultiplier = baseTorque / activeRatio;
+              const baseTorque       = 65;
+              const torqueMultiplier = baseTorque * activeRatio;
               const aerodynamicDrag  = 0.00045 * nextSpeed * nextSpeed;
               const rollingResistance = 0.02 * nextSpeed + 0.1;
 
               // Advanced Braking Calculation: progressive hydraulic friction + F1 engine compression braking
               const speedFactor = 0.4 + 0.6 * Math.min(1, nextSpeed / 80);
+              const brakingForce = 85 * effectiveBrake * speedFactor;
               const isFirstGear = currentG === 1;
               const engineBraking = (th < 0.05) ? (nextRpm / maxRpmLimit) * (isFirstGear ? 8.0 : 45.0) * activeRatio : 0;
 
               const accel = torqueMultiplier * effectiveThrottle - aerodynamicDrag - rollingResistance - brakingForce - engineBraking;
               nextSpeed = Math.max(0, nextSpeed + accel * dt);
-              if (nextSpeed > f1MaxSpeeds[maxGears]) nextSpeed = f1MaxSpeeds[maxGears];
+              if (nextSpeed > maxGearSpeed) nextSpeed = maxGearSpeed;
 
               const speedRatio = nextSpeed / maxGearSpeed;
               let targetRpm = idleRpmLimit + speedRatio * (maxRpmLimit - idleRpmLimit);
-              if (isFirstGear || speedRatio < 0.25) {
+              if (isFirstGear || speedRatio < 0.35 || effectiveBrake > 0.1) {
                 const throttleTarget = idleRpmLimit + effectiveThrottle * (maxRpmLimit - idleRpmLimit);
                 targetRpm = Math.max(targetRpm, throttleTarget);
               }
               targetRpm = Math.max(idleRpmLimit, Math.min(maxRpmLimit, targetRpm));
 
-              // Smooth realistic RPM build-up per gear
-              const gearInertia = Math.pow(currentG, 0.5);
-              const maxRiseRate = 3500 / gearInertia;
+              // Formula 1 engine revs up instantly with low rotational inertia
+              const gearInertia = Math.pow(currentG, 0.4);
+              const maxRiseRate = (28000 + effectiveThrottle * 12000) / gearInertia;
+              const fallRate = 18000 / gearInertia;
               if (nextRpm < targetRpm) {
-                nextRpm = Math.min(targetRpm, nextRpm + maxRiseRate * (0.3 + 0.7 * effectiveThrottle) * dt);
+                nextRpm = Math.min(targetRpm, nextRpm + maxRiseRate * dt);
               } else if (nextRpm > targetRpm) {
-                nextRpm = Math.max(targetRpm, nextRpm - 3500 * dt);
+                nextRpm = Math.max(targetRpm, nextRpm - fallRate * dt);
               }
             }
 
             if (transModeRef.current === 'auto' && shiftTimerRef.current <= 0) {
-              if (nextRpm >= car.redlineRpm && currentG < maxGears) {
+              const sSpeed = shiftSpeedRef.current;
+              const baseShiftTime = sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.75 : (sSpeed === 'normal' ? 0.45 : 0.22));
+              const shiftDurationUp = baseShiftTime;
+              const shiftDurationDown = baseShiftTime * 0.85;
+
+              // Smooth throttle-dependent upshift threshold to prevent hyper-rapid gear cascading
+              const shiftUpRpm = car.redlineRpm * (0.72 + 0.23 * effectiveThrottle);
+              const shiftDownRpm = idleRpmLimit + (car.redlineRpm - idleRpmLimit) * 0.38;
+
+              if (nextRpm >= shiftUpRpm && currentG < maxGears) {
                 const preShiftRpm = nextRpm;
                 gearRef.current = currentG + 1;
                 setGear(currentG + 1);
-                shiftTimerRef.current = 0.05;
+                shiftTimerRef.current = shiftDurationUp;
                 shiftDirectionRef.current = 'up';
                 const postShiftRpm = idleRpmLimit + (nextSpeed / f1MaxSpeeds[currentG + 1]) * (maxRpmLimit - idleRpmLimit);
-                engineRef.current?.triggerShiftSound('up', preShiftRpm, Math.max(idleRpmLimit, postShiftRpm));
-              } else if (nextRpm < idleRpmLimit + 800 && currentG > 1 && nextSpeed < f1MaxSpeeds[currentG - 1] * 0.88) {
+                engineRef.current?.triggerShiftSound('up', preShiftRpm, Math.max(idleRpmLimit, postShiftRpm), shiftDurationUp);
+              } else if (nextRpm < shiftDownRpm && currentG > 1 && nextSpeed < f1MaxSpeeds[currentG - 1] * 0.88) {
                 const preShiftRpm = nextRpm;
                 gearRef.current = currentG - 1;
                 setGear(currentG - 1);
-                shiftTimerRef.current = 0.45;
+                shiftTimerRef.current = shiftDurationDown;
                 shiftDirectionRef.current = 'down';
                 const postShiftRpm = idleRpmLimit + (nextSpeed / f1MaxSpeeds[currentG - 1]) * (maxRpmLimit - idleRpmLimit);
-                engineRef.current?.triggerShiftSound('down', preShiftRpm, Math.min(maxRpmLimit, postShiftRpm), 0.45);
+                engineRef.current?.triggerShiftSound('down', preShiftRpm, Math.min(maxRpmLimit, postShiftRpm), shiftDurationDown);
               }
             }
           } else if (currentShifter === 'R') {
@@ -487,15 +507,18 @@ export default function CarDashboard() {
             } else if (currentShifter === 'D') {
               const activeRatio   = ratios[currentG];
               const maxGearSpeed  = maxSpeedPerGear[currentG];
+              const isSixthGear   = currentG === 6;
 
               if (isLaunchRef.current) {
                 nextSpeed = 0;
                 nextRpm = 4200 + Math.sin(timestamp * 0.04) * 200;
                 launchPopTimerRef.current -= dt;
               } else {
-                const baseTorque = isElectric ? 75 : 42;
-                const torqueMultiplier = baseTorque / activeRatio;
-                const aerodynamicDrag = 0.00018 * nextSpeed * nextSpeed;
+                const baseTorque = isElectric ? 45 : 30;
+                // Balanced 6th gear ONLY acceleration torque (smooth, realistic top-gear pull)
+                const gearTorqueMult = isSixthGear ? 1.7 : 1.0;
+                const torqueMultiplier = baseTorque * activeRatio * gearTorqueMult;
+                const aerodynamicDrag = (isSixthGear ? 0.00012 : 0.00018) * nextSpeed * nextSpeed;
                 const rollingResistance = 0.05 * nextSpeed + 0.2;
 
                 // Advanced Braking System Physics: Hydraulic brake force + engine compression deceleration
@@ -506,22 +529,27 @@ export default function CarDashboard() {
 
                 const accel = torqueMultiplier * effectiveThrottle - aerodynamicDrag - rollingResistance - brakingForce - engineBraking;
                 nextSpeed = Math.max(0, nextSpeed + accel * dt);
-                if (nextSpeed > maxSpeedPerGear[6]) nextSpeed = maxSpeedPerGear[6];
+                if (nextSpeed > maxGearSpeed) nextSpeed = maxGearSpeed;
 
                 const speedRatio = nextSpeed / maxGearSpeed;
                 let targetRpm = idleRpmLimit + speedRatio * (maxRpmLimit - idleRpmLimit);
 
+                // Balanced throttle influence in 6th gear so RPM climbs progressively without hyper-jumping
                 if (isFirstGear || speedRatio < 0.25) {
                   const throttleTarget = idleRpmLimit + effectiveThrottle * (maxRpmLimit - idleRpmLimit);
+                  targetRpm = Math.max(targetRpm, throttleTarget);
+                } else if (isSixthGear) {
+                  const blendedRatio = speedRatio * 0.75 + effectiveThrottle * 0.25;
+                  const throttleTarget = idleRpmLimit + blendedRatio * (maxRpmLimit - idleRpmLimit);
                   targetRpm = Math.max(targetRpm, throttleTarget);
                 }
                 targetRpm = Math.max(idleRpmLimit, Math.min(maxRpmLimit, targetRpm));
 
-                // Smooth realistic RPM build-up per gear (slow, progressive acceleration)
-                const gearInertia = Math.pow(currentG, 0.55);
-                const maxRiseRate = 1800 / gearInertia;
+                // Balanced, smooth 6th gear RPM rise rate (~2200-3400 RPM/sec under full gas)
+                const gearInertia = isSixthGear ? 1.1 : Math.pow(currentG, 0.55);
+                const maxRiseRate = isSixthGear ? (1800 + effectiveThrottle * 1600) : (1800 / gearInertia);
                 if (nextRpm < targetRpm) {
-                  nextRpm = Math.min(targetRpm, nextRpm + maxRiseRate * (0.3 + 0.7 * effectiveThrottle) * dt);
+                  nextRpm = Math.min(targetRpm, nextRpm + (isSixthGear ? maxRiseRate : maxRiseRate * (0.3 + 0.7 * effectiveThrottle)) * dt);
                 } else if (nextRpm > targetRpm) {
                   nextRpm = Math.max(targetRpm, nextRpm - 2400 * dt);
                 }
@@ -529,11 +557,13 @@ export default function CarDashboard() {
 
               if (transModeRef.current === 'auto' && shiftTimerRef.current <= 0) {
                 const sSpeed = shiftSpeedRef.current;
-                const baseShiftTime = isF1 ? 0.14 : (sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.95 : (sSpeed === 'normal' ? 0.60 : 0.28)));
+                const baseShiftTime = sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.95 : (sSpeed === 'normal' ? 0.60 : 0.28));
                 const shiftDurationUp = baseShiftTime;
                 const shiftDurationDown = baseShiftTime * 0.9;
 
-                if (nextRpm >= car.redlineRpm && currentG < (isF1 ? 8 : 6)) {
+                const shiftUpRpm = car.redlineRpm * (0.75 + 0.22 * effectiveThrottle);
+
+                if (nextRpm >= shiftUpRpm && currentG < (isF1 ? 8 : 6)) {
                   const preShiftRpm = nextRpm;
                   gearRef.current = currentG + 1;
                   setGear(currentG + 1);
@@ -545,7 +575,7 @@ export default function CarDashboard() {
                   const preShiftRpm = nextRpm;
                   gearRef.current = currentG - 1;
                   setGear(currentG - 1);
-                  const smoothDownDuration = shiftDurationDown * 1.6;
+                  const smoothDownDuration = shiftDurationDown * 1.3;
                   shiftTimerRef.current = smoothDownDuration;
                   shiftDirectionRef.current = 'down';
                   const postShiftRpm = idleRpmLimit + (nextSpeed / maxSpeedPerGear[currentG - 1]) * (maxRpmLimit - idleRpmLimit);
@@ -560,7 +590,7 @@ export default function CarDashboard() {
       // Sync real-time brake sound & engine RPM
       rpmRef.current = nextRpm;
       setRpm(nextRpm);
-      engineRef.current?.setRpm(nextRpm, throttleRef.current, exhaustValvesRef.current, driveModeRef.current);
+      engineRef.current?.setRpm(nextRpm, throttleRef.current, exhaustValvesRef.current, driveModeRef.current, status, gearRef.current, shifterRef.current, nextSpeed);
       engineRef.current?.setBrake(effectiveBrake, nextSpeed);
 
       if (nextSpeed !== speedRef.current) {
@@ -619,6 +649,7 @@ export default function CarDashboard() {
       // Trigger realistic shutdown sound sequence immediately
       const isF1 = getEngineProfile(selectedCar.id)?.isF1 ?? false;
       engineRef.current?.triggerEngineShutdown(isF1);
+      shutdownTimerRef.current = 2.0; // 2 seconds for shutdown sequence
       if (!rafRef.current) startSimulationLoop();
     }
   }, [selectedCar, startSimulationLoop, tuning]);
@@ -636,7 +667,9 @@ export default function CarDashboard() {
     const isF1 = getEngineProfile(carRef.current.id)?.isF1;
     const maxGear = isF1 ? 8 : 6;
     const sSpeed = shiftSpeedRef.current;
-    const shiftDur = isF1 ? 0.14 : (sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.95 : (sSpeed === 'normal' ? 0.60 : 0.28)));
+    const shiftDur = isF1
+      ? (sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.75 : (sSpeed === 'normal' ? 0.45 : 0.22)))
+      : (sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.95 : (sSpeed === 'normal' ? 0.60 : 0.28)));
 
     if (shifterRef.current !== 'D' || transModeRef.current !== 'manual' || engineStatusRef.current !== 'running') return;
     if (gearRef.current < maxGear && shiftTimerRef.current <= 0) {
@@ -662,7 +695,9 @@ export default function CarDashboard() {
     if (shifterRef.current !== 'D' || transModeRef.current !== 'manual' || engineStatusRef.current !== 'running') return;
     const isF1 = getEngineProfile(carRef.current.id)?.isF1;
     const sSpeed = shiftSpeedRef.current;
-    const shiftDur = isF1 ? 0.14 : (sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.85 : (sSpeed === 'normal' ? 0.55 : 0.25)));
+    const shiftDur = isF1
+      ? (sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.75 : (sSpeed === 'normal' ? 0.45 : 0.22)))
+      : (sSpeed === 'instant' ? 0.10 : (sSpeed === 'slow' ? 0.85 : (sSpeed === 'normal' ? 0.55 : 0.25)));
 
     if (gearRef.current > 1 && shiftTimerRef.current <= 0) {
       const preShiftRpm = rpmRef.current;
@@ -862,25 +897,25 @@ export default function CarDashboard() {
       <header className="mb-2 flex flex-row items-center justify-between border-b border-zinc-800/80 pb-2 shrink-0">
         <div className="text-left">
           <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-sky-400 to-blue-500 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-sky-400 to-blue-500 shadow-[0_0_12px_rgba(56,189,248,0.9)] animate-pulse" />
             <h1 className="font-display text-lg sm:text-xl font-black uppercase tracking-[0.2em] text-white">
               REV SIMULATOR
             </h1>
-            <span className="rounded bg-red-600/20 border border-red-500/40 px-1.5 py-0.2 text-[8px] font-black uppercase tracking-widest text-red-400 font-display">
+            <span className="rounded bg-red-600/20 border border-red-500/40 px-2 py-0.5 text-[8px] font-black uppercase tracking-widest text-red-400 font-display animate-pulse">
               F1 SPEC
             </span>
           </div>
         </div>
 
         {/* View switcher tabs: Garage Studio vs Simulator Viewport */}
-        <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 p-1 backdrop-blur-md">
+        <div className="flex items-center gap-1.5 rounded-xl border border-zinc-800/80 bg-zinc-950/90 p-1 backdrop-blur-md shadow-lg">
           <button
             type="button"
             onClick={handleBackToGarage}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider transition ${
+            className={`btn-shimmer flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider transition-all duration-300 ${
               activeTab === 'garage'
-                ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md'
-                : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg shadow-sky-500/30 scale-[1.02]'
+                : 'text-zinc-400 hover:text-white hover:bg-zinc-900/80'
             }`}
           >
             <span>🚗 Garage Studio</span>
@@ -889,15 +924,15 @@ export default function CarDashboard() {
           <button
             type="button"
             onClick={() => handleLaunchSimulator()}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider transition ${
+            className={`btn-shimmer flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider transition-all duration-300 ${
               activeTab === 'simulator'
-                ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md'
-                : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg shadow-sky-500/30 scale-[1.02]'
+                : 'text-zinc-400 hover:text-white hover:bg-zinc-900/80'
             }`}
           >
-            <span>⚡ Simulator Cockpit</span>
+            <span>🏁 Simulator Cockpit</span>
             {engineStatus === 'running' && (
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
             )}
           </button>
         </div>

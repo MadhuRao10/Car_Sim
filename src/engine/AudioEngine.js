@@ -758,7 +758,7 @@ export class AudioEngine {
   /**
    * Update RPM, throttle load, exhaust state, and drive mode in real time.
    */
-  setRpm(rpm, throttle = 0, exhaustValves = 'sport', driveMode = 'sport') {
+  setRpm(rpm, throttle = 0, exhaustValves = 'sport', driveMode = 'sport', engineStatus = 'running', gear = 1, shifter = 'D', speed = 0) {
     this._rpm = rpm;
     if (this.source && this.ctx) {
       this._applyPlaybackRate(rpm);
@@ -767,22 +767,24 @@ export class AudioEngine {
       const isElectric = profile?.isElectric;
       const isF1 = profile?.isF1;
 
-      // 1. Dynamic Intake Filter (Throttle Load & Drive Mode acoustics)
-      // Comfort = muffled (800-3200Hz), Sport = punchy (1200-5500Hz), Track = raw open intake (1500-7500Hz)
+      // 1. Dynamic Intake & Gear Load Filter (Throttle Load, Drive Mode, & Gear Ratio acoustics)
+      // Comfort = muffled, Sport = punchy, Track = raw open intake
       if (this.intakeFilter) {
         const modeMultiplier = driveMode === 'track' ? 1.4 : (driveMode === 'comfort' ? 0.7 : 1.0);
-        const baseCutoff = (isF1 ? 3000 : (isElectric ? 8000 : 1200)) * modeMultiplier;
-        const maxCutoff = (isF1 ? 12000 : (isElectric ? 16000 : 5500)) * modeMultiplier;
+        const gearLoadFactor = 1.0 + (gear > 1 ? (gear - 1) * 0.04 : 0);
+        const baseCutoff = (isF1 ? 3000 : (isElectric ? 8000 : 1200)) * modeMultiplier * gearLoadFactor;
+        const maxCutoff = (isF1 ? 12000 : (isElectric ? 16000 : 5500)) * modeMultiplier * gearLoadFactor;
         const targetFreq = baseCutoff + throttle * (maxCutoff - baseCutoff);
         this.intakeFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.008);
       }
 
-      // 2. Exhaust Valve & Drive Mode Presence Boost
+      // 2. Exhaust Valve, Gear Backpressure, & Drive Mode Presence Boost
       if (this.midFilter && this.bassFilter && this.trebleFilter) {
         const modeBoost = driveMode === 'track' ? 4 : (driveMode === 'comfort' ? -2.5 : 1);
         const valveBoost = exhaustValves === 'track' ? 3 : (exhaustValves === 'quiet' ? -2 : 1);
+        const gearBassBoost = (gear >= 3 ? (gear - 2) * 0.8 : 0); // High gears build deep resonant exhaust backpressure
         this.midFilter.gain.setTargetAtTime(3 + modeBoost + valveBoost, this.ctx.currentTime, 0.02);
-        this.bassFilter.gain.setTargetAtTime(2 + (throttle * 3.0) + (driveMode === 'track' ? 2 : 0) + this.tuning.bass, this.ctx.currentTime, 0.015);
+        this.bassFilter.gain.setTargetAtTime(2 + (throttle * 3.0) + gearBassBoost + (driveMode === 'track' ? 2 : 0) + this.tuning.bass, this.ctx.currentTime, 0.015);
         this.trebleFilter.gain.setTargetAtTime((driveMode === 'track' ? 3.0 : 0) + this.tuning.treble, this.ctx.currentTime, 0.015);
       }
 
@@ -801,7 +803,11 @@ export class AudioEngine {
       if (driveMode === 'track') baseVolume *= 1.15; // Track mode is louder
       if (driveMode === 'comfort') baseVolume *= 0.82; // Comfort mode is quieter
 
-      if (isF1) {
+      if (engineStatus === 'off') {
+        baseVolume = 0;
+      } else if (engineStatus === 'starting' && rpm < (isF1 ? 500 : 400)) {
+        baseVolume = 0;
+      } else if (isF1) {
         const rpmFraction = Math.max(0, (rpm - 500) / (this._maxRpm - 500));
         baseVolume = (0.72 + rpmFraction * 0.18 + (throttle * 0.1)) * (driveMode === 'track' ? 1.1 : 1.0);
       } else if (rpm < IDLE_RPM) {
@@ -921,6 +927,9 @@ export class AudioEngine {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     const sampleRate = this.ctx.sampleRate;
+
+    // Stop the looping engine sound immediately
+    this._stopSource();
 
     // 1. Falling RPM body rumble — sawtooth oscillator sweeping down (1.6s)
     const rumbleOsc = this.ctx.createOscillator();
